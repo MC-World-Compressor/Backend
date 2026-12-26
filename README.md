@@ -1,110 +1,91 @@
-# MCWCompressor Backend
+# MC World Compressor — Backend
 
-A project developed in Laravel 12 that uses the [thanos](https://github.com/aternosorg/thanos) library to efficiently compress Minecraft worlds.
+Backend de [MC World Compressor](https://github.com/MC-World-Compressor):
+recibe mundos de Minecraft Java Edition comprimidos (`.zip`, `.tar` o
+`.tar.gz`, hasta 4 GB, en chunks de 50 MB desde el frontend), elimina los
+chunks no habitados con [Thanos](https://github.com/aternosorg/thanos) y
+devuelve el mundo optimizado para descargar durante una hora.
 
-> [!NOTE]
-> The Spanish version of this README can be found in [README-ES.md](/README-ES.md).
+## Stack
 
-## Table of Contents
+- PHP 8.5 (mínimo 8.4, exigido por Thanos 4) con ext-lz4 y ext-zip
+- Laravel 13
+- aternos/thanos 4 como librería
+- SQLite (cola, caché y datos)
+- Docker con procesos supervisados (web, worker y scheduler)
 
-- [Description](#description)
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Contributions](#contributions)
-- [License](#license)
+## API
 
-## Description
+Las rutas y respuestas son las que espera el frontend oficial:
 
-MCWCompressor aims to provide an easy-to-use tool to reduce the file size of Minecraft worlds. This is especially useful for backups, transferring worlds, or simply saving disk space. Compression is performed using the powerful [thanos](https://github.com/aternosorg/thanos) library.
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| GET | `/api/test` | `{"status":"ok"}` |
+| GET | `/api/cola` | Mundos pendientes + procesando |
+| POST | `/api/subir` | Subida directa o por chunks (`mundo_comprimido`, `uploadId`, `fileName`, `chunkIndex`, `totalChunks`, `isLastChunk`) |
+| GET | `/api/estado/{id}` | Estado, posición en cola o `download_url` |
 
-## Requirements
+Estados: `pendiente`, `procesando`, `listo`, `expirado` y `error_*`.
 
-Make sure you have the following software installed on your system:
+## Desarrollo local
 
-- PHP >= 8.2
-- Composer
-- Node.js >= 18
-- The Minecraft world compression library Thanos in the `thanos` folder at the root of the project.
+Requisitos: PHP 8.4+ (recomendado 8.5) con ext-lz4, ext-zip, ext-intl,
+ext-mbstring y pdo_sqlite; Composer 2.
 
-## Installation
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate
+php artisan storage:link
 
-Follow these steps to get the project up and running:
+# Terminal 1: API
+php artisan serve
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/MC-World-Compressor/Backend.git
-    cd Backend
-    ```
+# Terminal 2: worker (un mundo a la vez)
+php artisan queue:listen database --queue=worlds --timeout=1860
 
-2.  **Intall dependencies:**
-    ```bash
-    npm install && composer install
-    ```
+# Terminal 3: scheduler (recuperación y limpieza)
+php artisan schedule:work
+```
 
-3.  **Clone of compressor library:**
-    ```bash
-    git clone https://github.com/aternosorg/thanos.git
-    ```
+Tests:
 
-4.  **Set up the environment:**
-    Copy the example file `.env.example` to `.env`:
-    ```bash
-    cp .env.example .env
-    ```
-    Open the `.env` file and configure your environment variables, especially:
-    - `APP_KEY` (will be generated in the next step)
-    - `DB_CONNECTION` and the database credentials (if you use a DB other than SQLite).
-    - Any other project-specific settings.
+```bash
+php artisan test
+./vendor/bin/pint --test
+```
 
-5.  **Generate the application key:**
-    ```bash
-    php artisan key:generate
-    ```
+## Docker
 
-6.  **Run migrations:**
-    ```bash
-    php artisan migrate
-    ```
+```bash
+docker build -t mc-world-compressor-backend .
+docker run -d --name mcworldcompressor \
+  -p 8000:8000 \
+  -e APP_KEY=base64:... \
+  -e APP_URL=https://tu-backend.example.com \
+  -e DISCORD_NOTIFICACIONES_WEBHOOK=https://discord.com/api/webhooks/... \
+  -v mcwc-database:/var/www/data \
+  -v mcwc-storage:/var/www/storage \
+  mc-world-compressor-backend
+```
 
-9.  **Create the symbolic link between storage and public:**
-    ```bash
-    php artisan storage:link
-    ```
-    Make sure the `storage` and `public` directories have write permissions.
+El contenedor migra la base de datos al arrancar. Si el volumen contiene la
+SQLite de la versión anterior, la tabla `servidores` se actualiza en sitio
+conservando los registros, y los mundos que quedaron atascados en
+`procesando` se devuelven a la cola automáticamente.
 
-10. **Start the server:**
-    ```bash
-    npm start
-    ```
-   Then, access the backend using: `http://localhost:8000`.
+Volúmenes importantes: `data/` (SQLite) y `storage/` (originales en
+`storage/app/private`, resultados en `storage/app/public`). No montes el
+volumen sobre `database/`: ocultaría las migraciones de la imagen.
 
-## Contributions
+## Configuración
 
-Contributions are welcome! If you'd like to improve this project:
-1. Fork the repository.
-2. Create a new branch (`git checkout -b feature/new-feature`).
-3. Make your changes and commit (`git commit -m 'Add new feature'`).
-4. Push your changes to the branch (`git push origin feature/new-feature`).
-5. Open a pull request.
+Ver `.env.example`. Las variables propias son `DISCORD_NOTIFICACIONES_WEBHOOK`,
+`CORS_ALLOWED_ORIGINS` y las `WORLD_*` (tamaño máximo, timeout de procesado
+—30 minutos por intento—, intentos y workers de Thanos).
 
-Please ensure your code follows the project standards and include tests if applicable.
+## Licencia
 
-## License
-[![Static Badssge](https://img.shields.io/badge/CC_BY--NC--SA_4.0-blue?style=for-the-badge&color=gray)](/LICENSE)
-
-`Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International`
-
-### What does that mean?
-
-- This project is open source, you can use, mix or reuse any of the code or assets.
-- You cannot use any of the source code or assets material for commercial purposes.
-- You cannot monetize any of the work done on this repository, or all the derivative work.
-- You must link any of the used, mixed or reused material to this repo.
-- You must preserve the `CC BY-NC-SA 4.0` license to all the derivative work.
-
-
-### Exceptions:
-
-You can add donations to maintain your own server, but it can't unlock anything or differentiate the user in any way. Just that, no gray areas!
-
----
+CC BY-NC-SA 4.0. Ver `LICENSE`.
