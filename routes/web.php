@@ -1,33 +1,9 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\API\CompressionController;
-use App\Http\Controllers\API\ServidorController;
 
-Route::get('/', function () {
-    return view('welcome');
-});
-
-Route::get('/subidas', function () {
-    return view('subidas');
-});
-
-Route::get('/uploads', function () {
-    return view('subidas');
-});
-
-
-
-//API
-
-Route::middleware('api')->prefix('api')->group(function () {
-    Route::get('/test', function () {
-        return response()->json(['status' => 'ok']);
-    });
-    
-    Route::post('/comprimir', [CompressionController::class, 'compressWorld']);
-    Route::get('/cola', [ServidorController::class, 'getCola']);
-    Route::post('/subir', [ServidorController::class, 'subirMundo']);
-    Route::get('/estado/{id}', [ServidorController::class, 'getStatus']);
-    
-});
+// El backend es solo API; el frontend vive en su propio proyecto.
+Route::get('/', fn () => response()->json([
+    'status' => 'ok',
+    'service' => config('app.name'),
+]));

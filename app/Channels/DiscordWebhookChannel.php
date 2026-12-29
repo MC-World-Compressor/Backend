@@ -5,30 +5,36 @@ namespace App\Channels;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class DiscordWebhookChannel
 {
     /**
-     * Send the given notification.
+     * Envía la notificación al webhook de Discord.
      *
-     * @param  mixed  $notifiable
-     * @param  \Illuminate\Notifications\Notification  $notification
-     * @return void
+     * Un fallo de Discord nunca debe tumbar una subida ni un procesado, así
+     * que cualquier error se registra y se traga aquí.
      */
-    public function send($notifiable, Notification $notification)
+    public function send(mixed $notifiable, Notification $notification): void
     {
-        $payload = $notification->toDiscordWebhook($notifiable);
         $webhookUrl = config('services.discord.notifications_webhook');
 
-        if (!$webhookUrl) {
-            Log::error('Discord webhook URL not configured for notifications.');
+        if (! $webhookUrl) {
             return;
         }
 
-        $response = Http::post($webhookUrl, $payload);
+        try {
+            $response = Http::timeout(5)->post($webhookUrl, $notification->toDiscordWebhook($notifiable));
 
-        if (!$response->successful()) {
-            Log::error('Failed to send Discord notification.', ['status' => $response->status(), 'body' => $response->body()]);
+            if (! $response->successful()) {
+                Log::warning('No se pudo enviar la notificación de Discord.', [
+                    'status' => $response->status(),
+                ]);
+            }
+        } catch (Throwable $e) {
+            Log::warning('No se pudo enviar la notificación de Discord.', [
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }
