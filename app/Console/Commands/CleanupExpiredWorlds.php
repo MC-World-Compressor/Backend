@@ -47,7 +47,7 @@ class CleanupExpiredWorlds extends Command
 
             Notification::send(
                 new AnonymousNotifiable,
-                new WorldStatusNotification($server->id, 'expirado', "El mundo '{$server->id}' se ha expirado."),
+                new WorldStatusNotification($server, 'expirado', "El mundo '{$server->id}' se ha expirado."),
             );
         }
 

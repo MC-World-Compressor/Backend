@@ -86,6 +86,13 @@ Ver `.env.example`. Las variables propias son `DISCORD_NOTIFICACIONES_WEBHOOK`,
 `CORS_ALLOWED_ORIGINS` y las `WORLD_*` (tamaño máximo, timeout de procesado
 —30 minutos por intento—, intentos y workers de Thanos).
 
+## Geolocalización
+
+El país del cliente se resuelve con la base de datos local
+[DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite)
+(CC BY 4.0), descargada al construir la imagen Docker en `geoip/`.
+Datos de geolocalización por [DB-IP.com](https://db-ip.com).
+
 ## Licencia
 
 CC BY-NC-SA 4.0. Ver `LICENSE`.

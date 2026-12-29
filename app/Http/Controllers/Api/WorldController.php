@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Server;
 use App\Services\ChunkedUploadService;
+use App\Services\ClientInfo;
 use App\Services\WorldUploadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,10 +30,11 @@ class WorldController extends Controller
         Request $request,
         ChunkedUploadService $chunkedUploads,
         WorldUploadService $uploads,
+        ClientInfo $clientInfo,
     ): JsonResponse {
         try {
             if ($this->isChunkedUpload($request)) {
-                return $this->uploadChunk($request, $chunkedUploads, $uploads);
+                return $this->uploadChunk($request, $chunkedUploads, $uploads, $clientInfo);
             }
 
             $uploadedFile = $request->file('mundo_comprimido');
@@ -52,7 +54,7 @@ class WorldController extends Controller
             $server = $uploads->createFromPath(
                 $uploadedFile->getRealPath(),
                 $uploadedFile->getClientOriginalName(),
-                $request->ip(),
+                $clientInfo->fromRequest($request),
             );
 
             return $this->uploadResponse($server);
@@ -69,7 +71,7 @@ class WorldController extends Controller
 
     public function status(int|string $id): JsonResponse
     {
-        $server = Server::query()->find($id);
+        $server = Server::findByPublicId($id);
 
         if ($server === null) {
             return response()->json(['error' => 'Servidor no encontrado'], 404);
@@ -144,6 +146,7 @@ class WorldController extends Controller
         Request $request,
         ChunkedUploadService $chunkedUploads,
         WorldUploadService $uploads,
+        ClientInfo $clientInfo,
     ): JsonResponse {
         $uploadId = (string) $request->input('uploadId');
 
@@ -182,7 +185,7 @@ class WorldController extends Controller
         $server = $uploads->createFromPath(
             $result['path'],
             $result['file_name'],
-            $request->ip(),
+            $clientInfo->fromRequest($request),
             $uploadId,
             moveSource: true,
         );
@@ -196,7 +199,7 @@ class WorldController extends Controller
     {
         return response()->json([
             'message' => 'Archivo subido y procesado.',
-            'servidor_id' => $server->id,
+            'servidor_id' => $server->publicId(),
             'estado' => $server->estado,
         ], 201);
     }

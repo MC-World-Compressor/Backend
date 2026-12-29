@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * Un mundo subido para comprimir.
@@ -39,6 +40,8 @@ class Server extends Model
     public const UPDATED_AT = 'fecha_actualizacion';
 
     protected $fillable = [
+        'uuid',
+        'legacy_id_access',
         'ruta',
         'ruta_original',
         'nombre_original',
@@ -47,6 +50,14 @@ class Server extends Model
         'tamano_inicio',
         'tamano_final',
         'ip',
+        'user_agent',
+        'device_type',
+        'os',
+        'browser',
+        'browser_version',
+        'country_code',
+        'country_name',
+        'accept_language',
         'upload_id',
         'intentos',
         'started_at',
@@ -68,7 +79,41 @@ class Server extends Model
             'tamano_inicio' => 'float',
             'tamano_final' => 'float',
             'intentos' => 'integer',
+            'legacy_id_access' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Server $server): void {
+            $server->uuid ??= (string) Str::uuid();
+        });
+    }
+
+    /**
+     * Identificador público: el UUID. El id numérico queda como número
+     * interno de mundo y solo sigue valiendo en la API para los mundos
+     * anteriores al cambio (enlaces antiguos).
+     */
+    public function publicId(): string
+    {
+        return $this->uuid ?: (string) $this->id;
+    }
+
+    public static function findByPublicId(int|string $id): ?Server
+    {
+        if (Str::isUuid((string) $id)) {
+            return static::query()->where('uuid', (string) $id)->first();
+        }
+
+        if (is_numeric($id)) {
+            return static::query()
+                ->where('id', (int) $id)
+                ->where('legacy_id_access', true)
+                ->first();
+        }
+
+        return null;
     }
 
     public function scopePending(Builder $query): Builder

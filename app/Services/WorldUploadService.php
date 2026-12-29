@@ -23,7 +23,7 @@ class WorldUploadService
     public function createFromPath(
         string $sourcePath,
         string $originalName,
-        ?string $ip,
+        array $clientInfo = [],
         ?string $uploadId = null,
         bool $moveSource = false,
     ): Server {
@@ -66,7 +66,11 @@ class WorldUploadService
                 'estado' => Server::STATUS_PENDING,
                 'fecha_expiracion' => now()->addDay(),
                 'tamano_inicio' => $sizeBytes / (1024 * 1024),
-                'ip' => $ip,
+                ...array_intersect_key($clientInfo, array_flip([
+                    'ip', 'user_agent', 'device_type', 'os', 'browser',
+                    'browser_version', 'country_code', 'country_name',
+                    'accept_language',
+                ])),
                 'upload_id' => $uploadId,
                 'intentos' => 0,
             ]);
@@ -79,7 +83,7 @@ class WorldUploadService
 
         Notification::send(
             new AnonymousNotifiable,
-            new WorldStatusNotification($server->id, 'subido', 'Archivo subido y en cola de procesado.'),
+            new WorldStatusNotification($server, 'subido', 'Archivo subido y en cola de procesado.'),
         );
 
         return $server;

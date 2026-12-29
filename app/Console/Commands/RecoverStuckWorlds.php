@@ -82,7 +82,7 @@ class RecoverStuckWorlds extends Command
                 Notification::send(
                     new AnonymousNotifiable,
                     new WorldStatusNotification(
-                        $server->id,
+                        $server,
                         'recuperado',
                         "El mundo '{$server->id}' estaba atascado y se ha devuelto a la cola.",
                     ),

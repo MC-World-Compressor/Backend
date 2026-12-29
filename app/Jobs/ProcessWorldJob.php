@@ -77,7 +77,7 @@ class ProcessWorldJob implements ShouldBeUnique, ShouldQueue
 
         Notification::send(
             new AnonymousNotifiable,
-            new WorldStatusNotification($server->id, 'procesando', "El mundo '{$server->id}' está siendo procesado."),
+            new WorldStatusNotification($server, 'procesando', "El mundo '{$server->id}' está siendo procesado."),
         );
 
         $this->startHeartbeat($server);
@@ -135,7 +135,7 @@ class ProcessWorldJob implements ShouldBeUnique, ShouldQueue
 
         Notification::send(
             new AnonymousNotifiable,
-            new WorldStatusNotification($server->id, 'listo', "El mundo '{$server->id}' ha sido procesado."),
+            new WorldStatusNotification($server, 'listo', "El mundo '{$server->id}' ha sido procesado."),
         );
     }
 
@@ -165,7 +165,7 @@ class ProcessWorldJob implements ShouldBeUnique, ShouldQueue
             Notification::send(
                 new AnonymousNotifiable,
                 new WorldStatusNotification(
-                    $server->id,
+                    $server,
                     'error',
                     "El mundo '{$server->id}' ha tenido un error.",
                     $exception->getMessage(),
@@ -257,7 +257,7 @@ class ProcessWorldJob implements ShouldBeUnique, ShouldQueue
         Notification::send(
             new AnonymousNotifiable,
             new WorldStatusNotification(
-                $server->id,
+                $server,
                 'error',
                 "El mundo '{$server->id}' ha tenido un error.",
                 $e->getMessage(),

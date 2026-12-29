@@ -29,6 +29,14 @@ return [
     'max_extracted_bytes' => (int) env('WORLD_MAX_EXTRACTED_BYTES', 16 * 1024 * 1024 * 1024),
     'max_extracted_files' => (int) env('WORLD_MAX_EXTRACTED_FILES', 500000),
 
+    // URL pública del frontend, para el enlace de estado del webhook.
+    'frontend_url' => rtrim((string) env('FRONTEND_URL', 'https://mcworldcompressor.vercel.app'), '/'),
+
+    // Base de datos local de país por IP (DB-IP Country Lite, MMDB).
+    // La descarga el Dockerfile al construir la imagen; si falta, el país
+    // simplemente queda vacío.
+    'geoip_database_path' => env('GEOIP_DATABASE_PATH', base_path('geoip/dbip-country-lite.mmdb')),
+
     // El resultado se conserva una hora, como hasta ahora.
     'ready_retention_hours' => (int) env('WORLD_READY_RETENTION_HOURS', 1),
 ];

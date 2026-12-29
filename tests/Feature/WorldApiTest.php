@@ -46,7 +46,8 @@ class WorldApiTest extends TestCase
             ->assertJsonPath('message', 'Archivo subido y procesado.')
             ->assertJsonPath('estado', 'pendiente');
 
-        $server = Server::query()->findOrFail($response->json('servidor_id'));
+        $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', $response->json('servidor_id'));
+        $server = Server::query()->where('uuid', $response->json('servidor_id'))->firstOrFail();
         Storage::disk('local')->assertExists($server->ruta_original);
         Queue::assertPushed(ProcessWorldJob::class, fn (ProcessWorldJob $job): bool => $job->serverId === $server->id);
     }
@@ -143,7 +144,7 @@ class WorldApiTest extends TestCase
         $first = Server::factory()->create(['estado' => Server::STATUS_PENDING]);
         $second = Server::factory()->create(['estado' => Server::STATUS_PENDING]);
 
-        $this->getJson('/api/estado/'.$second->id)
+        $this->getJson('/api/estado/'.$second->uuid)
             ->assertOk()
             ->assertExactJson(['estado' => 'pendiente', 'cola' => '2/2']);
 
@@ -154,7 +155,7 @@ class WorldApiTest extends TestCase
             'tamano_final' => 4.25,
         ]);
 
-        $this->getJson('/api/estado/'.$ready->id)
+        $this->getJson('/api/estado/'.$ready->uuid)
             ->assertOk()
             ->assertJsonPath('estado', 'listo')
             ->assertJsonPath('tamano_inicio', 10.5)
@@ -162,10 +163,15 @@ class WorldApiTest extends TestCase
             ->assertJsonStructure(['download_url', 'fecha_expiracion', 'fecha_creacion']);
 
         $error = Server::factory()->create(['estado' => Server::STATUS_ERROR]);
-        $this->getJson('/api/estado/'.$error->id)
+        $this->getJson('/api/estado/'.$error->uuid)
             ->assertOk()
             ->assertJsonPath('estado', 'error_procesamiento')
             ->assertJsonStructure(['error']);
+
+        // El número solo vale para mundos anteriores al cambio a UUID.
+        $this->getJson('/api/estado/'.$second->id)->assertNotFound();
+        $legacy = Server::factory()->create(['legacy_id_access' => true]);
+        $this->getJson('/api/estado/'.$legacy->id)->assertOk();
 
         $this->getJson('/api/estado/999999')
             ->assertNotFound()

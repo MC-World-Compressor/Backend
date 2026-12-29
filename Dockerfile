@@ -54,6 +54,16 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-in
 # Código de la aplicación.
 COPY . .
 
+# País por IP con base de datos local DB-IP Country Lite (gratuita,
+# CC BY 4.0, ~8 MB; datos de DB-IP.com). Se descarga la del mes en curso
+# o, si aún no está, la del mes anterior. Si la descarga falla, la imagen
+# se construye igual y el país queda vacío.
+RUN mkdir -p geoip \
+    && (curl -fsSL "https://download.db-ip.com/free/dbip-country-lite-$(date -u +%Y-%m).mmdb.gz" \
+        || curl -fsSL "https://download.db-ip.com/free/dbip-country-lite-$(date -u -d 'last month' +%Y-%m).mmdb.gz") \
+        | gzip -dc > geoip/dbip-country-lite.mmdb \
+    || echo "Aviso: no se pudo descargar la base de datos de países"
+
 RUN composer dump-autoload --optimize --no-dev \
     && mkdir -p \
         database \
