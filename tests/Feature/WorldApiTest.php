@@ -178,6 +178,41 @@ class WorldApiTest extends TestCase
             ->assertExactJson(['error' => 'Servidor no encontrado']);
     }
 
+    public function test_chunks_can_arrive_out_of_order(): void
+    {
+        $contents = file_get_contents($this->makeWorldZip());
+        $third = intdiv(strlen($contents), 3);
+        $chunks = [
+            substr($contents, 0, $third),
+            substr($contents, $third, $third),
+            substr($contents, $third * 2),
+        ];
+
+        // Orden 2, 0, 1 sin marcar ninguno como último (subida en paralelo):
+        // completa el que cierra el conjunto.
+        foreach ([2, 0, 1] as $position => $index) {
+            $chunkPath = tempnam(sys_get_temp_dir(), 'chunk');
+            file_put_contents($chunkPath, $chunks[$index]);
+
+            $response = $this->post('/api/subir', [
+                'mundo_comprimido' => new UploadedFile($chunkPath, 'chunk', null, null, true),
+                'uploadId' => 'parallel-1',
+                'fileName' => 'mundo.zip',
+                'chunkIndex' => $index,
+                'totalChunks' => 3,
+                'isLastChunk' => 'false',
+            ]);
+
+            if ($position < 2) {
+                $response->assertOk();
+            } else {
+                $response->assertCreated()->assertJsonPath('estado', 'pendiente');
+            }
+        }
+
+        $this->assertSame(1, Server::query()->count());
+    }
+
     private function makeWorldZip(): string
     {
         $path = tempnam(sys_get_temp_dir(), 'world').'.zip';

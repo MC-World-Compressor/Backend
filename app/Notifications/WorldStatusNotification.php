@@ -46,40 +46,46 @@ class WorldStatusNotification extends Notification
 
         $statusUrl = config('worlds.frontend_url').'/es/status/'.$server->publicId();
 
-        $fields = [
-            ['name' => 'Mundo', 'value' => '#'.$number, 'inline' => true],
-            ['name' => 'Nombre', 'value' => mb_substr($server->nombre_original ?: 'Desconocido', 0, 200), 'inline' => true],
-            ['name' => 'Estado', 'value' => $server->estado, 'inline' => true],
-            ['name' => 'Tamaño inicial', 'value' => self::formatSize($server->tamano_inicio), 'inline' => true],
-        ];
+        // La información completa va solo en el aviso de subida. En el de
+        // listo: caducidad (redondeada a la hora siguiente, como muestra
+        // el frontend) y tamaños con el porcentaje. El resto, mínimos.
+        $fields = [];
 
-        if ($server->tamano_final !== null) {
-            $final = self::formatSize($server->tamano_final);
-            if ($server->tamano_inicio > 0) {
-                $reduction = round((1 - $server->tamano_final / $server->tamano_inicio) * 100);
-                $final .= " (-{$reduction}%)";
+        if ($this->statusType === 'subido') {
+            $fields[] = ['name' => 'Mundo', 'value' => '#'.$number, 'inline' => true];
+            $fields[] = ['name' => 'Nombre', 'value' => mb_substr($server->nombre_original ?: 'Desconocido', 0, 200), 'inline' => true];
+            $fields[] = ['name' => 'Tamaño inicial', 'value' => self::formatSize($server->tamano_inicio), 'inline' => true];
+
+            $client = array_filter([
+                $server->country_name
+                    ? $server->country_name.($server->country_code ? " ({$server->country_code})" : '')
+                    : $server->country_code,
+                $server->device_type,
+                $server->os,
+                $server->browser ? trim($server->browser.' '.$server->browser_version) : null,
+            ]);
+            if ($client) {
+                $fields[] = ['name' => 'Cliente', 'value' => implode(' · ', $client), 'inline' => false];
             }
-            $fields[] = ['name' => 'Tamaño final', 'value' => $final, 'inline' => true];
         }
 
-        if ($server->fecha_expiracion) {
-            $fields[] = [
-                'name' => 'Caduca',
-                'value' => $server->fecha_expiracion->format('d/m/Y H:i'),
-                'inline' => true,
-            ];
-        }
-
-        $client = array_filter([
-            $server->country_name
-                ? $server->country_name.($server->country_code ? " ({$server->country_code})" : '')
-                : $server->country_code,
-            $server->device_type,
-            $server->os,
-            $server->browser ? trim($server->browser.' '.$server->browser_version) : null,
-        ]);
-        if ($client) {
-            $fields[] = ['name' => 'Cliente', 'value' => implode(' · ', $client), 'inline' => false];
+        if ($this->statusType === 'listo') {
+            $fields[] = ['name' => 'Tamaño inicial', 'value' => self::formatSize($server->tamano_inicio), 'inline' => true];
+            if ($server->tamano_final !== null) {
+                $final = self::formatSize($server->tamano_final);
+                if ($server->tamano_inicio > 0) {
+                    $reduction = round((1 - $server->tamano_final / $server->tamano_inicio) * 100);
+                    $final .= " (-{$reduction}%)";
+                }
+                $fields[] = ['name' => 'Tamaño final', 'value' => $final, 'inline' => true];
+            }
+            if ($server->fecha_expiracion) {
+                $expiry = $server->fecha_expiracion->copy();
+                if ($expiry->minute > 0 || $expiry->second > 0) {
+                    $expiry->addHour()->minute(0)->second(0);
+                }
+                $fields[] = ['name' => 'Caduca', 'value' => $expiry->format('d/m/Y H:i'), 'inline' => true];
+            }
         }
 
         $fields[] = ['name' => 'Estado del mundo', 'value' => $statusUrl, 'inline' => false];

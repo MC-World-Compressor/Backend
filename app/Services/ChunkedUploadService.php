@@ -61,13 +61,17 @@ class ChunkedUploadService
             $chunk->move($directory, basename($temporaryChunkPath));
             rename($temporaryChunkPath, $directory.'/chunk_'.$chunkIndex.'.part');
 
-            if (! $isLastChunk && $chunkIndex !== $totalChunks - 1) {
-                return ['complete' => false];
-            }
-
+            // Los chunks pueden llegar en paralelo y en cualquier orden:
+            // ensambla el que complete el conjunto. Solo si el cliente
+            // marca este como último y aún faltan, es un error (flujo
+            // secuencial antiguo).
             for ($i = 0; $i < $totalChunks; $i++) {
                 if (! File::exists($directory.'/chunk_'.$i.'.part')) {
-                    throw new InvalidArgumentException("Falta el chunk {$i}");
+                    if ($isLastChunk) {
+                        throw new InvalidArgumentException("Falta el chunk {$i}");
+                    }
+
+                    return ['complete' => false];
                 }
             }
 
