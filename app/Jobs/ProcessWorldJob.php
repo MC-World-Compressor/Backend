@@ -363,7 +363,9 @@ class ProcessWorldJob implements ShouldBeUnique, ShouldQueue
             [
                 ['file', '/dev/null', 'r'],
                 ['file', '/dev/null', 'w'],
-                ['file', '/dev/null', 'w'],
+                // Los errores a un log: si el heartbeat muere, que se vea
+                // por qué en vez de diagnosticar a ciegas.
+                ['file', storage_path('logs/heartbeat.log'), 'a'],
             ],
             $pipes,
             base_path(),
