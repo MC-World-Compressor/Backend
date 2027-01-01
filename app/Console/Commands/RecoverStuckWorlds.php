@@ -59,6 +59,16 @@ class RecoverStuckWorlds extends Command
                     'server_id' => $server->id,
                 ]);
 
+                Notification::send(
+                    new AnonymousNotifiable,
+                    new WorldStatusNotification(
+                        $server,
+                        'error',
+                        "El mundo '{$server->id}' ha tenido un error.",
+                        $server->error,
+                    ),
+                );
+
                 continue;
             }
 
